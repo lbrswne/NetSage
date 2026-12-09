@@ -2,13 +2,16 @@ package com.netsage.app.ui.screen
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,15 +30,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.netsage.app.diagnostic.session.DiagnosticSessionMode
+import com.netsage.app.ui.theme.NetSageColors
 import com.netsage.app.ui.theme.NetSageHeroGradient
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+enum class HistoryStatusTone {
+    HEALTHY,
+    WARNING,
+    DANGER,
+    INDIGO,
+    NEUTRAL,
+}
 
 data class DiagnosticHistoryItemUi(
     val id: String,
@@ -45,6 +60,8 @@ data class DiagnosticHistoryItemUi(
     val target: String,
     val summary: String,
     val probeSummary: String,
+    val statusBadge: String = "",
+    val statusTone: HistoryStatusTone = HistoryStatusTone.NEUTRAL,
 )
 
 enum class HistoryModeFilter(val label: String) {
@@ -77,6 +94,7 @@ fun DiagnosticHistoryScreen(
     onDelete: (String) -> Unit,
     onClear: () -> Unit,
 ) {
+    val semantic = NetSageColors.current
     val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
     var showClearConfirm by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<DiagnosticHistoryItemUi?>(null) }
@@ -84,6 +102,7 @@ fun DiagnosticHistoryScreen(
     var search by remember { mutableStateOf("") }
     var modeFilter by remember { mutableStateOf(HistoryModeFilter.ALL) }
     val visibleItems = filterDiagnosticHistory(items, search, modeFilter)
+
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
@@ -127,6 +146,7 @@ fun DiagnosticHistoryScreen(
             },
         )
     }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -136,9 +156,10 @@ fun DiagnosticHistoryScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         OutlinedButton(onClick = onBack) { Text("返回") }
+
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(26.dp),
             color = Color.Transparent,
             shadowElevation = 2.dp
         ) {
@@ -146,61 +167,167 @@ fun DiagnosticHistoryScreen(
                 modifier = Modifier.background(NetSageHeroGradient).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("NetSage · On-device", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "NETSAGE v0.3 · SESSION ARCHIVE",
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                )
                 Text("诊断会话", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("本机保存诊断输入、网络快照、探测证据、Top 3 假设和复测差异。最多保留 20 条；每条原始日志最多 100,000 个字符。", color = Color.White.copy(alpha = 0.84f))
+                Text(
+                    "本机保存射频快照、延迟波形、瀑布流、TLS 证书链、Top 3 假设与复测记录；最多保留 20 条。",
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("本地会话 ${items.size} 条", fontWeight = FontWeight.SemiBold)
-                Text("删除后无法恢复；导出文件由你自行选择保存位置。", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        if (items.isNotEmpty()) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                label = { Text("搜索目标地址或摘要") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HistoryModeFilter.entries.forEach { filter ->
-                    FilterChip(
-                        selected = modeFilter == filter,
-                        onClick = { modeFilter = filter },
-                        label = { Text(filter.label) },
+            Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("本地会话 ${items.size} 条", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    if (items.isNotEmpty()) {
+                        Surface(shape = RoundedCornerShape(999.dp), color = semantic.indigoContainer) {
+                            Text(
+                                "筛选结果 ${visibleItems.size} 条",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = semantic.onIndigoContainer,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+                Text("删除后无法恢复；导出文件由你自行选择保存位置。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                if (items.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        label = { Text("搜索目标地址或摘要") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HistoryModeFilter.entries.forEach { filter ->
+                            FilterChip(
+                                selected = modeFilter == filter,
+                                onClick = { modeFilter = filter },
+                                label = { Text(filter.label) },
+                            )
+                        }
+                    }
                 }
             }
-            Text("筛选结果 ${visibleItems.size} 条", style = MaterialTheme.typography.bodySmall)
         }
+
         if (items.isEmpty()) {
-            Text("还没有 v0.2 诊断会话。完成日志诊断或本地体检后会显示在这里。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Text(
+                    "还没有本地诊断会话。完成日志诊断或本地体检后会显示在这里。",
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         } else if (visibleItems.isEmpty()) {
-            Text("没有符合条件的会话。请调整搜索词或筛选模式。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Text(
+                    "没有符合条件的会话。请调整搜索词或筛选模式。",
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+
         visibleItems.forEach { item ->
+            val (accent, badgeBg, badgeFg) = when (item.statusTone) {
+                HistoryStatusTone.HEALTHY -> Triple(semantic.healthy, semantic.healthyContainer, semantic.onHealthyContainer)
+                HistoryStatusTone.WARNING -> Triple(semantic.warning, semantic.warningContainer, semantic.onWarningContainer)
+                HistoryStatusTone.DANGER -> Triple(semantic.danger, semantic.dangerContainer, semantic.onDangerContainer)
+                HistoryStatusTone.INDIGO -> Triple(semantic.indigo, semantic.indigoContainer, semantic.onIndigoContainer)
+                HistoryStatusTone.NEUTRAL -> Triple(semantic.neutral, semantic.neutralContainer, semantic.neutral)
+            }
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(formatter.format(Date(item.createdAt)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("${item.mode} · ${item.target}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(14.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(accent)
+                            )
+                            Text(
+                                formatter.format(Date(item.createdAt)),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        val label = item.statusBadge.ifBlank { item.mode }
+                        Surface(shape = RoundedCornerShape(999.dp), color = badgeBg) {
+                            Text(
+                                label,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = badgeFg,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+
+                    Text(
+                        "${item.mode} · ${item.target}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
                     Text(item.summary, style = MaterialTheme.typography.bodyMedium)
-                    Text(item.probeSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = { onOpen(item.id) }, modifier = Modifier.fillMaxWidth()) { Text("查看会话详情") }
+                    Text(
+                        item.probeSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = { onOpen(item.id) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) { Text("查看会话详情") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { pendingShareId = item.id }, modifier = Modifier.weight(1f)) { Text("分享报告") }
                         OutlinedButton(onClick = { pendingDelete = item }, modifier = Modifier.weight(1f)) { Text("删除") }
@@ -208,6 +335,7 @@ fun DiagnosticHistoryScreen(
                 }
             }
         }
+
         if (items.isNotEmpty()) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { showClearConfirm = true }, modifier = Modifier.fillMaxWidth()) { Text("清空全部本地会话") }

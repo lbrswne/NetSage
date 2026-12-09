@@ -21,14 +21,33 @@ class LocalRuleEngine(private val ruleSet: DiagnosticRuleSet) {
     }
 
     private fun match(rule: RuleDefinition, observations: List<Observation>): RankedHypothesis? {
-        val positiveEvidence = observations.filter { observation ->
-            observation.kind in rule.positiveKinds ||
-                (observation.kind == ObservationKind.HTTP_STATUS &&
-                    observation.httpStatusCode()?.let { code ->
-                        rule.positiveHttpStatusRanges.any { code in it }
-                    } == true)
-        }.distinctEvidence()
+        val observedKinds = observations.mapTo(mutableSetOf()) { it.kind }
+        if (rule.requiredAllKinds.isNotEmpty() && !observedKinds.containsAll(rule.requiredAllKinds)) {
+            return null
+        }
 
+        val requiredEvidence = if (rule.requiredAllKinds.isNotEmpty()) {
+            observations.filter { it.kind in rule.requiredAllKinds }
+        } else {
+            emptyList()
+        }
+
+        val hasAnyPositiveSelector = rule.positiveKinds.isNotEmpty() || rule.positiveHttpStatusRanges.isNotEmpty()
+        val matchedPositiveSelector = if (hasAnyPositiveSelector) {
+            observations.filter { observation ->
+                observation.kind in rule.positiveKinds ||
+                    (observation.kind == ObservationKind.HTTP_STATUS &&
+                        observation.httpStatusCode()?.let { code ->
+                            rule.positiveHttpStatusRanges.any { code in it }
+                        } == true)
+            }
+        } else {
+            emptyList()
+        }
+
+        if (hasAnyPositiveSelector && matchedPositiveSelector.isEmpty()) return null
+
+        val positiveEvidence = (requiredEvidence + matchedPositiveSelector).distinctEvidence()
         if (positiveEvidence.isEmpty()) return null
 
         val conflictEvidence = observations.filter { observation ->

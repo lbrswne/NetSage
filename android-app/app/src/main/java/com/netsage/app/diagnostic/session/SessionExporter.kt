@@ -2,6 +2,11 @@ package com.netsage.app.diagnostic.session
 
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.netsage.app.diagnostic.probe.RadioSignalClassifier
+import com.netsage.app.diagnostic.probe.RadioTelemetry
+import com.netsage.app.diagnostic.probe.TlsChainInspection
+import com.netsage.app.diagnostic.probe.parseLatencySummary
+import com.netsage.app.diagnostic.probe.parseTimingWaterfall
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -34,12 +39,16 @@ class SessionExporter(
             appendLine("- 对照结论：${markdownText(summary)}")
         }
         if (session.observations.any { it.type == ProbeType.TCP && it.attributes.containsKey("tcpAttemptsPerAddress") }) {
-            appendLine("- TCP 建连计数：每个解析到的地址族选择一个地址进行少量采样；不是丢包率或持续可用性。")
+            appendLine("- TCP 建连采样：每个可用地址族执行 TCP SYN-ACK 建连采样；多样本时输出 Min/Avg/Max、平均抖动（IPDV）与建连失败率。")
         }
 
         appendLine()
-        appendLine("## 网络快照")
+        appendLine("## 网络快照与空口射频")
         appendNetworkSnapshot(session.networkSnapshot)
+
+        appendLatencySection(session.observations)
+        appendWaterfallSection(session.observations)
+        appendTlsChainSection(session.observations)
 
         appendLine()
         appendLine("## 检测时间线")
@@ -96,6 +105,56 @@ class SessionExporter(
         snapshot.attributes.toSortedMap().forEach { (key, value) ->
             appendLine("- ${markdownText(key)}：`${inlineCode(value)}`")
         }
+        RadioTelemetry.parse(snapshot.attributes)?.let { radio ->
+            appendLine("- 射频信号评级：`${radio.signalTier.label}`（${radio.permissionState.name}）")
+            appendLine("- 射频摘要：${markdownText(RadioSignalClassifier.formatRadioMetricsSummary(radio))}")
+            radio.summaryNote?.let { appendLine("- 射频说明：${markdownText(it)}") }
+        }
+    }
+
+    private fun StringBuilder.appendLatencySection(observations: List<ProbeObservation>) {
+        val primaryTcp = observations.firstOrNull {
+            it.type == ProbeType.TCP && it.attributes[TARGET_ROLE_KEY] != REFERENCE_ROLE
+        } ?: return
+        val summary = parseLatencySummary(primaryTcp.attributes) ?: return
+        if (summary.sent < 2) return
+        appendLine()
+        appendLine("## 延迟抖动与丢包统计")
+        appendLine("- 目标地址：`${inlineCode(summary.targetAddress)}`（${summary.addressFamily}）")
+        appendLine("- 采样成功：`${summary.received}/${summary.sent}` · 丢包率 `${summary.lossPercent}%`")
+        appendLine("- RTT (Min / Avg / Max)：`${summary.minMillis ?: "-"} / ${summary.avgMillis ?: "-"} / ${summary.maxMillis ?: "-"} ms`")
+        appendLine("- 抖动（IPDV / RFC 3550）：`${summary.jitterMillis ?: "-"} ms` / `${summary.rfc3550JitterMillis ?: "-"} ms`")
+    }
+
+    private fun StringBuilder.appendWaterfallSection(observations: List<ProbeObservation>) {
+        val primaryHttp = observations.firstOrNull {
+            it.type == ProbeType.HTTP && it.attributes[TARGET_ROLE_KEY] != REFERENCE_ROLE
+        } ?: return
+        val waterfall = parseTimingWaterfall(primaryHttp.attributes) ?: return
+        appendLine()
+        appendLine("## 请求耗时瀑布流")
+        if (waterfall.viaProxy) {
+            appendLine("- 代理模式回退：DNS `${waterfall.dnsMs} ms` · 响应总计 `${waterfall.ttfbMs} ms`")
+        } else {
+            val tlsText = waterfall.tlsMs?.let { "${it} ms" } ?: "跳过"
+            appendLine("- DNS `${waterfall.dnsMs} ms` → TCP `${waterfall.tcpMs} ms` → TLS `$tlsText` → TTFB `${waterfall.ttfbMs} ms`（总计 `${waterfall.totalMs} ms`）")
+            waterfall.dominantPhase?.let { phase ->
+                appendLine("- 主要耗时阶段：${phase.label}")
+            }
+        }
+    }
+
+    private fun StringBuilder.appendTlsChainSection(observations: List<ProbeObservation>) {
+        val primaryTls = observations.firstOrNull {
+            it.type == ProbeType.TLS && it.attributes[TARGET_ROLE_KEY] != REFERENCE_ROLE
+        } ?: return
+        val inspection = TlsChainInspection.parse(primaryTls.attributes) ?: return
+        appendLine()
+        appendLine("## TLS 协议与证书链")
+        appendLine("- 协议：`${inlineCode(inspection.protocol)}` · 密码套件：`${inlineCode(inspection.cipherSuite)}` · ALPN：`${inlineCode(inspection.alpnProtocol ?: "未协商")}`")
+        inspection.chain.forEach { node ->
+            appendLine("- ${node.role}：CN=`${inlineCode(node.subjectCn)}` · 签发者=`${inlineCode(node.issuerCn)}` · 剩余 `${node.daysRemaining}` 天 · 公钥 `${inlineCode(node.publicKeySummary)}`")
+        }
     }
 
     private fun StringBuilder.appendObservations(observations: List<ProbeObservation>) {
@@ -114,9 +173,11 @@ class SessionExporter(
                 observation.errorCode?.let { appendLine("- 错误代码：`${inlineCode(it)}`") }
                 observation.errorMessage?.let { appendLine("- 错误信息：${markdownText(it)}") }
                 observation.evidence.forEach { appendLine("- 证据：${markdownText(it)}") }
-                observation.attributes.toSortedMap().forEach { (key, value) ->
-                    appendLine("- ${markdownText(key)}：`${inlineCode(value)}`")
-                }
+                observation.attributes.toSortedMap()
+                    .filterNot { it.key == TlsChainInspection.KEY_TLS_CHAIN_JSON }
+                    .forEach { (key, value) ->
+                        appendLine("- ${markdownText(key)}：`${inlineCode(value)}`")
+                    }
                 appendLine()
             }
     }

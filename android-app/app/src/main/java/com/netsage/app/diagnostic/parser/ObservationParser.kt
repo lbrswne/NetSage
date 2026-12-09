@@ -88,6 +88,18 @@ class ObservationParser {
             if (IP_VERSION_MISMATCH.containsMatchIn(line)) {
                 add(ObservationKind.IP_VERSION_MISMATCH)
             }
+            if (RF_SIGNAL_WEAK.containsMatchIn(line)) {
+                add(ObservationKind.RF_SIGNAL_WEAK)
+            }
+            if (RF_SIGNAL_STRONG.containsMatchIn(line)) {
+                add(ObservationKind.RF_SIGNAL_STRONG)
+            }
+            if (HIGH_LATENCY.containsMatchIn(line)) {
+                add(ObservationKind.HIGH_LATENCY)
+            }
+            if (HIGH_JITTER.containsMatchIn(line)) {
+                add(ObservationKind.HIGH_JITTER)
+            }
 
             val ipv4Addresses = IPV4.findAll(line)
                 .map { it.value }
@@ -203,5 +215,21 @@ class ObservationParser {
         val IPV6 = Regex("""(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])""")
         val IPV4_MARKER = Regex("""\bIPv4\b|\binet\s""", RegexOption.IGNORE_CASE)
         val IPV6_MARKER = Regex("""\bIPv6\b|\binet6\b""", RegexOption.IGNORE_CASE)
+        val RF_SIGNAL_WEAK = Regex(
+            pattern = """\bRF_SIGNAL_WEAK\b|空口(?:射频)?信号偏弱|无线信号(?:偏弱|较差|极弱)|(?:Wi-Fi|wifi)\s*RSSI\s*[:=]\s*-(?:7[89]|[89]\d|1[0-2]\d)\s*dBm|\bRSRP\s*[:=]\s*-1[1-4]\d\s*dBm|\bSINR\s*[:=]\s*(?:-\d+|0)\s*dB""",
+            option = RegexOption.IGNORE_CASE,
+        )
+        val RF_SIGNAL_STRONG = Regex(
+            pattern = """\bRF_SIGNAL_STRONG\b|空口(?:射频)?信号良好|无线信号良好""",
+            option = RegexOption.IGNORE_CASE,
+        )
+        val HIGH_LATENCY = Regex(
+            pattern = """\bHIGH_LATENCY\b|高延迟|响应延迟偏高|首包延迟偏高|avg\s*RTT\s*[:=]?\s*(?:[3-9]\d{2}|2[5-9]\d|\d{4,})\s*ms""",
+            option = RegexOption.IGNORE_CASE,
+        )
+        val HIGH_JITTER = Regex(
+            pattern = """\bHIGH_JITTER\b|高抖动|延迟抖动偏高|jitter\s*[:=]?\s*(?:[3-9]\d|\d{3,})(?:\.\d+)?\s*ms""",
+            option = RegexOption.IGNORE_CASE,
+        )
     }
 }

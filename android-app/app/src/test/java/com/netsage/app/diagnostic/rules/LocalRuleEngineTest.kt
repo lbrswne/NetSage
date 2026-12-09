@@ -110,6 +110,40 @@ class LocalRuleEngineTest {
         )
     }
 
+    @Test
+    fun `cross attribution separates air interface weak signal from backhaul or server bottleneck`() {
+        val engine = assetEngine()
+
+        val weakAir = engine.evaluate(
+            listOf(
+                observation(ObservationKind.RF_SIGNAL_WEAK, 1, "RF_SIGNAL_WEAK: Wi-Fi RSSI=-84dBm"),
+                observation(ObservationKind.PACKET_LOSS, 2, "TCP packet loss: 25.0%"),
+                observation(ObservationKind.HIGH_JITTER, 3, "HIGH_JITTER: TCP jitter=48.0ms"),
+            ),
+        )
+        assertEquals("rf.air_interface_weak_bottleneck", weakAir.first().ruleId)
+        assertEquals(DiagnosticPriority.P1, weakAir.first().priority)
+
+        val strongAirBackhaul = engine.evaluate(
+            listOf(
+                observation(ObservationKind.RF_SIGNAL_STRONG, 1, "RF_SIGNAL_STRONG: 5G NR RSRP=-82dBm"),
+                observation(ObservationKind.PACKET_LOSS, 2, "TCP packet loss: 25.0%"),
+                observation(ObservationKind.HIGH_LATENCY, 3, "HIGH_LATENCY: HTTP TTFB=980ms"),
+            ),
+        )
+        assertEquals("network.backhaul_or_server_bottleneck", strongAirBackhaul.first().ruleId)
+        assertEquals(DiagnosticPriority.P1, strongAirBackhaul.first().priority)
+    }
+
+    @Test
+    fun `requiredAllKinds rule does not fire when only one side of compound condition is present`() {
+        val engine = assetEngine()
+        val onlyStrongRf = engine.evaluate(
+            listOf(observation(ObservationKind.RF_SIGNAL_STRONG, 1, "RF_SIGNAL_STRONG: Wi-Fi RSSI=-52dBm")),
+        )
+        assertTrue(onlyStrongRf.none { it.ruleId == "network.backhaul_or_server_bottleneck" })
+    }
+
     private fun assetEngine(): LocalRuleEngine {
         val asset = listOf(
             File("src/main/assets/${RuleDefinitionLoader.DEFAULT_ASSET_NAME}"),

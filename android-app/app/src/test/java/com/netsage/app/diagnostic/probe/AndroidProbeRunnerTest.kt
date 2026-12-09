@@ -51,4 +51,16 @@ class AndroidProbeRunnerTest {
         assertTrue(isTlsChainFailure(IllegalStateException("Unable to get local issuer certificate")))
         assertFalse(isTlsChainFailure(SSLHandshakeException("protocol_version")))
     }
+
+    @Test
+    fun `parses raw HTTP head response status and headers`() {
+        val parsed = parseHttpHeadResponse(
+            "HTTP/1.1 302 Found\r\nContent-Type: text/html; charset=utf-8\r\nLocation: /next\r\n\r\n",
+        )
+
+        assertEquals(302, parsed.statusCode)
+        assertEquals("Found", parsed.reasonPhrase)
+        assertEquals("text/html; charset=utf-8", parsed.contentType)
+        assertEquals("/next", parsed.location)
+    }
 }

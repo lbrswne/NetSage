@@ -54,7 +54,8 @@ object RuleDefinitionLoader {
             .getOrElse { throw IllegalArgumentException("Unknown priority '$priorityValue' in rule '$id'") }
         val positiveKinds = positiveKinds.toObservationKinds(id, "positiveKinds")
         val positiveRanges = positiveHttpStatusRanges.toRanges(id, "positiveHttpStatusRanges")
-        require(positiveKinds.isNotEmpty() || positiveRanges.isNotEmpty()) {
+        val requiredAllKinds = requiredAllKinds.toObservationKinds(id, "requiredAllKinds")
+        require(positiveKinds.isNotEmpty() || positiveRanges.isNotEmpty() || requiredAllKinds.isNotEmpty()) {
             "Rule '$id' needs at least one positive condition"
         }
 
@@ -70,6 +71,7 @@ object RuleDefinitionLoader {
             conflictPenaltyLevels = (conflictPenaltyLevels ?: 1).coerceAtLeast(0),
             explanation = explanation.required("rules[$index].explanation"),
             nextSteps = nextSteps.orEmpty().map(String::trim).filter(String::isNotEmpty),
+            requiredAllKinds = requiredAllKinds,
         )
     }
 
@@ -107,6 +109,7 @@ object RuleDefinitionLoader {
         var order: Int? = null
         var positiveKinds: List<String>? = null
         var positiveHttpStatusRanges: List<StatusRangeDto>? = null
+        var requiredAllKinds: List<String>? = null
         var conflictKinds: List<String>? = null
         var conflictHttpStatusRanges: List<StatusRangeDto>? = null
         var conflictPenaltyLevels: Int? = null

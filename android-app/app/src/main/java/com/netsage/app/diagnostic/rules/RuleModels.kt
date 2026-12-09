@@ -41,6 +41,7 @@ data class RuleDefinition(
     val conflictPenaltyLevels: Int,
     val explanation: String,
     val nextSteps: List<String>,
+    val requiredAllKinds: Set<ObservationKind> = emptySet(),
 )
 
 data class DiagnosticRuleSet(

@@ -179,6 +179,56 @@
       "positiveHttpStatusRanges": [{"min": 400, "max": 499}],
       "explanation": "HTTP 4xx 表示请求、认证、权限或限流条件未满足。",
       "nextSteps": ["根据具体状态码检查请求参数", "核对认证与访问权限", "遇到 429 时遵循重试间隔"]
+    },
+    {
+      "id": "rf.air_interface_weak_bottleneck",
+      "title": "空口弱网导致链路劣化（本地无线侧瓶颈）",
+      "priority": "P1",
+      "order": 15,
+      "requiredAllKinds": ["RF_SIGNAL_WEAK"],
+      "positiveKinds": ["PACKET_LOSS", "TCP_TIMEOUT", "DNS_TIMEOUT", "HIGH_LATENCY", "HIGH_JITTER"],
+      "explanation": "设备端无线空口信号强度或信噪比处于弱场强/高干扰区间，同时实测出现丢包、超时、高延迟或高抖动，根因优先指向终端至路由器/基站的无线空口段。",
+      "nextSteps": ["靠近 Wi-Fi 路由器或切换 5GHz/2.4GHz 频段后复测", "蜂窝弱覆盖下移动至信号较好区域或切换 Wi-Fi 对照测试", "检查周边同频无线干扰或路由器发射功率"]
+    },
+    {
+      "id": "network.backhaul_or_server_bottleneck",
+      "title": "空口信号良好，瓶颈位于骨干链路或服务端",
+      "priority": "P1",
+      "order": 25,
+      "requiredAllKinds": ["RF_SIGNAL_STRONG"],
+      "positiveKinds": ["PACKET_LOSS", "TCP_TIMEOUT", "HIGH_LATENCY", "HIGH_JITTER"],
+      "positiveHttpStatusRanges": [{"min": 500, "max": 599}],
+      "explanation": "本机无线空口射频指标良好，基本可排除终端侧弱信号影响；当前丢包、超时、高抖动或 5xx 错误发生在路由器上游、运营商骨干链路或目标服务端。",
+      "nextSteps": ["启用对照目标验证是否仅单个业务域名异常", "查看耗时瀑布流定位 TCP/TLS 与首包 TTFB 占比", "检查目标服务端负载、CDN 边缘节点及上游出口拥塞"]
+    },
+    {
+      "id": "network.high_jitter",
+      "title": "网络延迟抖动偏高",
+      "priority": "P2",
+      "order": 105,
+      "positiveKinds": ["HIGH_JITTER"],
+      "explanation": "多次采样往返延迟波动明显（平均抖动偏高），可能导致实时音视频卡顿或请求响应不稳定。",
+      "nextSteps": ["对比不同频段、热点或有线网络的抖动波形", "排查局域网大流量下载或无线信道拥塞", "在业务高峰与空闲时段重复采样对照"]
+    },
+    {
+      "id": "network.high_latency",
+      "title": "链路或首包响应延迟偏高",
+      "priority": "P2",
+      "order": 108,
+      "positiveKinds": ["HIGH_LATENCY"],
+      "explanation": "平均建连时延或 HTTP 首包 TTFB 显著偏高，影响交互体验。",
+      "nextSteps": ["结合耗时瀑布流区分是建连慢还是服务端 TTFB 慢", "切换 DNS 或使用对照目标排查跨网绕行", "检查是否经由远端代理或 VPN 隧道"]
+    },
+    {
+      "id": "rf.weak_signal_warning",
+      "title": "当前无线空口信号偏弱（潜在波动风险）",
+      "priority": "P3",
+      "order": 135,
+      "positiveKinds": ["RF_SIGNAL_WEAK"],
+      "conflictKinds": ["PACKET_LOSS", "TCP_TIMEOUT", "HIGH_LATENCY", "HIGH_JITTER"],
+      "conflictPenaltyLevels": 1,
+      "explanation": "当前无线信号强度或信噪比偏弱，虽暂未观测到明显丢包或超时，但在高并发或移动场景下易出现突发卡顿。",
+      "nextSteps": ["尽量靠近接入点或减少墙体遮挡", "使用多样本抖动采样持续验证连接稳定性"]
     }
   ]
 }

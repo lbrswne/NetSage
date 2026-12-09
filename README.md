@@ -1,8 +1,15 @@
-# NetSage Android v0.2.0
+# NetSage Android v0.3.0
 
 NetSage 是一个本地优先的 Android 网络诊断工作台。主版本不要求登录，不依赖自建服务器，也不会把日志、诊断结果或使用数据上传给 NetSage。
 
-## 当前功能
+## v0.3.0 核心升级亮点
+
+- **延迟抖动与丢包统计 + Compose Canvas 波形图**：TCP 建连探测升级为 5 / 8 / 10 次多样本 RTT 采样（默认 8 次），端侧计算 `Min / Avg / Max`、平均绝对抖动（IPDV）、RFC 3550 平滑抖动与丢包率，并在结果页使用纯 Jetpack Compose `Canvas` 渲染带均值虚线与丢包警示标记的实时折线波形图。
+- **Wi-Fi / 蜂窝射频空口采集 +「空口弱网 vs 链路/服务端」交叉归因**：采集 Wi-Fi RSSI/频段/协商速率/标准（API 31+ 免定位优先）与 4G/5G RSRP/RSRQ/SINR 指标；权限拒绝时自动优雅降级且不阻塞基础诊断，绝不采集 SSID 或地理位置。规则引擎升级支持 `requiredAllKinds` 复合 AND 条件，新增 5 条射频/抖动/延迟与交叉归因规则，精准区分无线空口弱网瓶颈与骨干链路/服务端瓶颈。
+- **单连接 4 段请求耗时瀑布流 + TLS 证书链深度解析**：零新增第三方网络库，基于原生 `Socket` / `SSLSocket` 单连接精准拆解 `DNS → TCP → TLS → TTFB` 4 段耗时并高亮最大瓶颈阶段（代理环境自动回退）；TLS 探针支持 ALPN（`h2` / `http/1.1`）协商探测、完整证书链（Leaf → Intermediate → Root）、SAN 列表、公钥位宽、签名算法、临期预警与 SHA-256 指纹树状展示。
+- **专业工程仪表盘风 UI 全页面升级**：重构浅色/深色 Material 3 配色与语义状态色标（健康绿 / 警告琥珀 / 异常红 / 诊断靛蓝），统一升级首页、体检配置页、诊断结果页与历史会话页。
+
+## 完整功能一览
 
 - 日志诊断：粘贴、从本机导入或从其他应用分享文本，使用版本化本地规则生成 Top 3 诊断假设。
 - 快速体检：读取当前连接、IP、网关、DNS、IPv4/IPv6 等网络快照，并依次执行 DNS、TCP、TLS 与 HTTP 检测。
@@ -61,7 +68,7 @@ Network-enabled version (Android + backend API workflow).
 Preserves the original online diagnosis architecture for future cloud deployment.
 
 - **main**
-Default local-first v0.2 showcase branch. Active network probes run on the device and do not require a NetSage backend.
+Default local-first v0.3 showcase branch. Active network probes run on the device and do not require a NetSage backend.
 
 ---
 
@@ -74,7 +81,7 @@ Default local-first v0.2 showcase branch. Active network probes run on the devic
 保留 Android + 后端 API 的联网诊断架构，便于后续云端部署演进。
 
 - **main**
-默认本地优先 v0.2 展示分支。主动探测在手机上运行，不需要 NetSage 后端。
+默认本地优先 v0.3 展示分支。主动探测在手机上运行，不需要 NetSage 后端。
 
 ## Build and test
 

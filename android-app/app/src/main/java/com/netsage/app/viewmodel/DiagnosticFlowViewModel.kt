@@ -14,6 +14,11 @@ import com.netsage.app.diagnostic.probe.ProbeRunner
 import com.netsage.app.diagnostic.probe.ProbeScheme
 import com.netsage.app.diagnostic.probe.ProbeStatus as RuntimeProbeStatus
 import com.netsage.app.diagnostic.probe.ProbeTarget
+import com.netsage.app.diagnostic.probe.RadioSignalClassifier
+import com.netsage.app.diagnostic.probe.RequestTimingWaterfall
+import com.netsage.app.diagnostic.probe.TlsChainInspection
+import com.netsage.app.diagnostic.probe.parseLatencySummary
+import com.netsage.app.diagnostic.probe.parseTimingWaterfall
 import com.netsage.app.diagnostic.rules.DiagnosticHypothesis as RuleHypothesis
 import com.netsage.app.diagnostic.rules.DiagnosticPriority
 import com.netsage.app.diagnostic.rules.LocalRuleEngine
@@ -143,7 +148,8 @@ class DiagnosticFlowViewModel(application: Application) : AndroidViewModel(appli
             mode = DiagnosticSessionMode.RETEST,
             baseline = session,
             referenceHost = session.metadata[REFERENCE_HOST_KEY].orEmpty(),
-            tcpAttempts = session.metadata[TCP_ATTEMPTS_KEY]?.toIntOrNull()?.takeIf { it in 1..3 } ?: 1,
+            tcpAttempts = session.metadata[TCP_ATTEMPTS_KEY]?.toIntOrNull()
+                ?.takeIf { it in 1..AndroidProbeRunner.MAX_TCP_ATTEMPTS } ?: 1,
         )
     }
 
@@ -425,10 +431,30 @@ class DiagnosticFlowViewModel(application: Application) : AndroidViewModel(appli
     private fun StringBuilder.appendRuntimeEvidence(observation: RuntimeProbeObservation) {
         appendLine("${observation.kind.name} ${observation.status.name} ${observation.target}")
         observation.error?.let { appendLine("${observation.kind.name} ${it.code}: ${it.message}") }
+        if (observation.kind == ProbeKind.TCP) {
+            parseLatencySummary(observation.evidence)?.let { summary ->
+                if (summary.sent >= 3 && summary.lossPercent > 0.0) {
+                    appendLine("TCP packet loss: ${summary.lossPercent}% (${summary.sent - summary.received}/${summary.sent} failed)")
+                }
+                summary.jitterMillis?.takeIf { it >= HIGH_JITTER_THRESHOLD_MS }?.let { jitter ->
+                    appendLine("HIGH_JITTER: TCP jitter=${jitter}ms")
+                }
+                summary.avgMillis?.takeIf { it >= HIGH_LATENCY_THRESHOLD_MS }?.let { avg ->
+                    appendLine("HIGH_LATENCY: TCP avg RTT=${avg}ms")
+                }
+            }
+        }
         if (observation.kind == ProbeKind.HTTP) {
             observation.evidence["statusCode"]?.let { appendLine("HTTP status: $it") }
+            parseTimingWaterfall(observation.evidence)?.let { waterfall ->
+                if (!waterfall.viaProxy && waterfall.ttfbMs >= HIGH_TTFB_THRESHOLD_MS) {
+                    appendLine("HIGH_LATENCY: HTTP TTFB=${waterfall.ttfbMs}ms")
+                }
+            }
         }
-        observation.evidence.forEach { (key, value) -> appendLine("${observation.kind.name} $key=$value") }
+        observation.evidence
+            .filterNot { it.key == TlsChainInspection.KEY_TLS_CHAIN_JSON }
+            .forEach { (key, value) -> appendLine("${observation.kind.name} $key=$value") }
     }
 
     private fun mapHypothesis(source: RuleHypothesis): DiagnosticHypothesis {
@@ -490,6 +516,7 @@ class DiagnosticFlowViewModel(application: Application) : AndroidViewModel(appli
             source.privateDnsServerName?.let { put("privateDnsServer", it) }
             source.proxyHost?.let { put("proxy", "$it:${source.proxyPort ?: ""}") }
             source.error?.let { put("snapshotError", it) }
+            source.radio?.let { putAll(it.toAttributeMap()) }
         },
     )
 
@@ -526,7 +553,9 @@ class DiagnosticFlowViewModel(application: Application) : AndroidViewModel(appli
             RuntimeProbeStatus.SKIPPED -> "${source.kind.name} 检测已跳过"
         },
         evidence = buildList {
-            source.evidence.forEach { (key, value) -> add("$key: $value") }
+            source.evidence
+                .filterNot { it.key == TlsChainInspection.KEY_TLS_CHAIN_JSON }
+                .forEach { (key, value) -> add("$key: $value") }
             source.rawEvidence?.takeIf(String::isNotBlank)?.let { add(it.take(500)) }
         },
         attributes = source.evidence,
@@ -595,4 +624,11 @@ internal fun snapshotEvidenceLines(snapshot: ProbeNetworkSnapshot): List<String>
     if (snapshot.connected && snapshot.dnsServers.isEmpty()) add("DNS configuration missing")
     if (snapshot.captivePortal) add("captive portal detected")
     if (!snapshot.proxyHost.isNullOrBlank()) add("proxy detected: ${snapshot.proxyHost}:${snapshot.proxyPort}")
+    if (snapshot.connected) {
+        addAll(RadioSignalClassifier.buildEvidenceLines(snapshot.radio))
+    }
 }
+
+private const val HIGH_JITTER_THRESHOLD_MS = 30.0
+private const val HIGH_LATENCY_THRESHOLD_MS = 250.0
+private const val HIGH_TTFB_THRESHOLD_MS = 800L

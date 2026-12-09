@@ -103,4 +103,20 @@ class ObservationParserTest {
     fun `returns no observations for blank input`() {
         assertTrue(parser.parse(" \n\t").isEmpty())
     }
+
+    @Test
+    fun `parses RF signal quality and high latency or jitter observations`() {
+        val observations = parser.parse(
+            """
+            RF_SIGNAL_WEAK: 空口射频信号偏弱 (Wi-Fi RSSI=-84dBm, 5 GHz)
+            HIGH_JITTER: TCP jitter=46.5ms
+            HIGH_LATENCY: HTTP TTFB=920ms
+            """.trimIndent(),
+        )
+
+        val kinds = observations.map { it.kind }.toSet()
+        assertTrue(ObservationKind.RF_SIGNAL_WEAK in kinds)
+        assertTrue(ObservationKind.HIGH_JITTER in kinds)
+        assertTrue(ObservationKind.HIGH_LATENCY in kinds)
+    }
 }

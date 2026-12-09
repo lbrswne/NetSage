@@ -21,6 +21,10 @@ enum class ObservationKind {
     IPV4_CLUE,
     IPV6_CLUE,
     IP_VERSION_MISMATCH,
+    RF_SIGNAL_WEAK,
+    RF_SIGNAL_STRONG,
+    HIGH_LATENCY,
+    HIGH_JITTER,
 }
 
 data class Observation(

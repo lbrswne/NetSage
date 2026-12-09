@@ -221,6 +221,111 @@ class AndroidProbeRunnerIntegrationTest {
         }
     }
 
+    @Test
+    fun multiSampleTcpRecordsLatencySummaryAndSamples() = runBlocking {
+        withServer {
+            enqueue(MockResponse().setResponseCode(200))
+
+            val result = runner().run(httpRequest(port = port).copy(tcpAttempts = 5))
+            val tcp = result.observation(ProbeKind.TCP)
+            val summary = parseLatencySummary(tcp.evidence)
+
+            assertEquals(ProbeStatus.SUCCESS, tcp.status)
+            assertNotNull(summary)
+            assertEquals(5, summary!!.sent)
+            assertEquals(5, summary.received)
+            assertEquals(0.0, summary.lossPercent, 0.01)
+            assertNotNull(summary.minMillis)
+            assertNotNull(summary.avgMillis)
+            assertNotNull(summary.maxMillis)
+            assertNotNull(summary.jitterMillis)
+        }
+    }
+
+    @Test
+    fun httpsProbeCapturesFourStageWaterfallAndMultiLevelCertificateChain() = runBlocking {
+        val rootCa = HeldCertificate.Builder()
+            .certificateAuthority(1)
+            .commonName("NetSage Test Root CA")
+            .build()
+        val intermediateCa = HeldCertificate.Builder()
+            .certificateAuthority(0)
+            .commonName("NetSage Test Intermediate CA")
+            .signedBy(rootCa)
+            .build()
+        val leafCert = HeldCertificate.Builder()
+            .commonName("localhost")
+            .addSubjectAlternativeName("127.0.0.1")
+            .signedBy(intermediateCa)
+            .build()
+
+        val serverCertificates = HandshakeCertificates.Builder()
+            .heldCertificate(leafCert, intermediateCa.certificate)
+            .build()
+        val clientCertificates = HandshakeCertificates.Builder()
+            .addTrustedCertificate(rootCa.certificate)
+            .build()
+
+        val originalSocketFactory = HttpsURLConnection.getDefaultSSLSocketFactory()
+        try {
+            HttpsURLConnection.setDefaultSSLSocketFactory(clientCertificates.sslSocketFactory())
+            withServer(beforeStart = { useHttps(serverCertificates.sslSocketFactory(), false) }) {
+                enqueue(
+                    MockResponse()
+                        .setResponseCode(200)
+                        .setHeadersDelay(60, TimeUnit.MILLISECONDS)
+                        .setHeader("Content-Type", "application/json"),
+                )
+
+                val result = runner().run(httpsRequest(port))
+                val tls = result.observation(ProbeKind.TLS)
+                val http = result.observation(ProbeKind.HTTP)
+
+                assertEquals(ProbeStatus.SUCCESS, tls.status)
+                val chain = TlsChainInspection.parse(tls.evidence)
+                assertNotNull(chain)
+                assertTrue("Expected multi-level certificate chain", chain!!.chain.size >= 2)
+                assertEquals("localhost", chain.chain.first().subjectCn)
+                assertTrue(chain.chain.first().sanEntries.any { it.contains("127.0.0.1") })
+
+                assertEquals(ProbeStatus.SUCCESS, http.status)
+                val waterfall = parseTimingWaterfall(http.evidence)
+                assertNotNull(waterfall)
+                assertNotNull(waterfall!!.tlsMs)
+                assertTrue("Expected measurable TTFB from delayed mock server", waterfall.ttfbMs >= 30L)
+                assertTrue(waterfall.totalMs >= waterfall.ttfbMs)
+            }
+        } finally {
+            HttpsURLConnection.setDefaultSSLSocketFactory(originalSocketFactory)
+        }
+    }
+
+    @Test
+    fun degradedRadioPermissionDoesNotBlockBasicDiagnosticProbes() = runBlocking {
+        withServer {
+            enqueue(MockResponse().setResponseCode(200))
+            val degradedRunner = AndroidProbeRunner(
+                context = context,
+                snapshotReader = NetworkSnapshotReader {
+                    connectedSnapshot().copy(
+                        radio = RadioTelemetry(
+                            permissionState = RadioPermissionState.DENIED_DEGRADED,
+                            signalTier = RadioSignalTier.UNKNOWN,
+                            summaryNote = "未授予权限，已降级运行",
+                        ),
+                    )
+                },
+            )
+
+            val result = degradedRunner.run(httpRequest(port = port))
+
+            assertEquals(RadioPermissionState.DENIED_DEGRADED, result.snapshot.radio?.permissionState)
+            assertEquals(ProbeStatus.SUCCESS, result.observation(ProbeKind.DNS).status)
+            assertEquals(ProbeStatus.SUCCESS, result.observation(ProbeKind.TCP).status)
+            assertEquals(ProbeStatus.SUCCESS, result.observation(ProbeKind.HTTP).status)
+        }
+    }
+
     private fun runner() = AndroidProbeRunner(
         context = context,
         snapshotReader = NetworkSnapshotReader { connectedSnapshot() },

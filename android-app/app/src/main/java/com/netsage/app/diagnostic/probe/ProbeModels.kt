@@ -50,6 +50,7 @@ data class NetworkSnapshot(
     val proxyHost: String?,
     val proxyPort: Int?,
     val error: String? = null,
+    val radio: RadioTelemetry? = null,
 )
 
 data class ProbeTarget(

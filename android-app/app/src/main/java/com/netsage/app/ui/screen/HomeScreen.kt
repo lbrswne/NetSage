@@ -7,16 +7,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -24,14 +27,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.netsage.app.ui.theme.NetSageColors
 import com.netsage.app.ui.theme.NetSageHeroGradient
-import com.netsage.app.ui.theme.NetSageSoftHighlight
-import com.netsage.app.ui.theme.NetSageSoftHighlightBorder
 
 data class HomeModule(
     val title: String,
@@ -43,6 +48,7 @@ private data class OverviewStat(
     val label: String,
     val value: String,
     val hint: String,
+    val accent: Color,
 )
 
 @Composable
@@ -50,15 +56,15 @@ private fun HomeBadge(text: String) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(Color.White.copy(alpha = 0.13f))
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = 0.16f),
+                color = Color.White.copy(alpha = 0.22f),
                 shape = RoundedCornerShape(999.dp)
             )
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
-        Text(text, color = Color.White, style = MaterialTheme.typography.labelMedium)
+        Text(text, color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -66,9 +72,7 @@ private fun HomeBadge(text: String) {
 private fun OverviewCard(stat: OverviewStat) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         shape = RoundedCornerShape(20.dp)
     ) {
@@ -76,32 +80,74 @@ private fun OverviewCard(stat: OverviewStat) {
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(stat.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stat.value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(stat.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(stat.accent)
+                )
+                Text(stat.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                stat.value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(stat.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun UtilityModuleCard(module: HomeModule) {
+private fun UtilityModuleCard(module: HomeModule, accent: Color) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(128.dp)
+            .height(126.dp)
             .clickable { module.onClick() },
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(15.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(module.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(module.desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(accent)
+                )
+                Text(
+                    module.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                module.desc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -121,24 +167,36 @@ fun HomeScreen(
     onOpenUserAgreement: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
 ) {
+    val semantic = NetSageColors.current
     val allModules = modules.filterNot { it.title in setOf("日志诊断", "快速体检", "诊断会话") }
     val overviewStats = listOf(
-        OverviewStat("收藏诊断", savedReportCount.toString(), if (savedReportCount > 0) "可回看重点结果" else "尚未收藏结果"),
-        OverviewStat("诊断会话", historyCount.toString(), if (historyCount > 0) "可查看证据与复测" else "等待首次诊断沉淀"),
+        OverviewStat(
+            label = "诊断会话",
+            value = historyCount.toString(),
+            hint = if (historyCount > 0) "证据链与复测可查" else "等待首次体检沉淀",
+            accent = semantic.indigo,
+        ),
+        OverviewStat(
+            label = "收藏诊断",
+            value = savedReportCount.toString(),
+            hint = if (savedReportCount > 0) "已归档重点排障" else "尚未收藏结果",
+            accent = semantic.teal,
+        ),
     )
+    val moduleAccents = listOf(semantic.indigo, semantic.teal, semantic.violet, semantic.warning, semantic.healthy)
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Surface(
-                shape = RoundedCornerShape(30.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = Color.Transparent,
-                shadowElevation = 2.dp,
+                shadowElevation = 3.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -147,7 +205,28 @@ fun HomeScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("NetSage", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "NETSAGE v0.3 · DIAGNOSTIC CONSOLE",
+                            color = Color.White.copy(alpha = 0.72f),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(semantic.healthy.copy(alpha = 0.25f))
+                                .border(1.dp, semantic.healthy.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text("本地零上传", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+
                     Text(
                         "本地优先网络诊断台",
                         color = Color.White,
@@ -155,8 +234,8 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "日志与规则在本机处理；主动检测只连接你确认的目标地址，不经过 NetSage 服务器。",
-                        color = Color.White.copy(alpha = 0.84f),
+                        "端侧完成射频空口采样、TCP 抖动丢包波形、单连接耗时瀑布流与 TLS 证书链深度解析。",
+                        color = Color.White.copy(alpha = 0.86f),
                         style = MaterialTheme.typography.bodyMedium
                     )
 
@@ -164,21 +243,29 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        HomeBadge("本地优先")
-                        HomeBadge("无需登录")
-                        HomeBadge("无自建后端")
-                        HomeBadge("无遥测")
+                        HomeBadge("延迟抖动波形")
+                        HomeBadge("空口射频归因")
+                        HomeBadge("4 段耗时瀑布流")
+                        HomeBadge("TLS 证书链")
                     }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = onQuickOpenCheckup, modifier = Modifier.weight(1f)) {
-                            Text("开始体检")
+                        Button(
+                            onClick = onQuickOpenCheckup,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                contentColor = Color(0xFF0F172A),
+                            )
+                        ) {
+                            Text("开始体检", fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = onQuickOpenInput,
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.38f))
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.42f))
                         ) {
-                            Text("分析日志", color = Color.White)
+                            Text("分析日志", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -195,9 +282,12 @@ fun HomeScreen(
             }
         }
 
-
         item {
-            OutlinedButton(onClick = onQuickOpenHistory, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onQuickOpenHistory,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            ) {
                 Text("查看诊断会话与复测记录")
             }
         }
@@ -208,16 +298,30 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onReuseLatestRecord() },
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = NetSageSoftHighlight),
-                    border = BorderStroke(1.dp, NetSageSoftHighlightBorder)
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = semantic.highlightSurface),
+                    border = BorderStroke(1.dp, semantic.highlightBorder)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("最近一次诊断", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("最近一次诊断", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Surface(shape = RoundedCornerShape(999.dp), color = semantic.indigoContainer) {
+                                Text(
+                                    "最新记录",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = semantic.onIndigoContainer,
+                                )
+                            }
+                        }
+                        Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = onReuseLatestRecord) { Text("继续诊断") }
                             OutlinedButton(onClick = onOpenHistory) { Text("查看历史") }
@@ -228,7 +332,11 @@ fun HomeScreen(
         }
 
         item {
-            Text("更多工具", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "工程排障工具集",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
         }
 
         items(allModules.chunked(2).size) { index ->
@@ -237,9 +345,10 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                rowModules.forEach { module ->
+                rowModules.forEachIndexed { colIndex, module ->
                     Box(modifier = Modifier.weight(1f)) {
-                        UtilityModuleCard(module)
+                        val accent = moduleAccents[(index * 2 + colIndex) % moduleAccents.size]
+                        UtilityModuleCard(module, accent)
                     }
                 }
                 if (rowModules.size == 1) {
@@ -247,6 +356,7 @@ fun HomeScreen(
                 }
             }
         }
+
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = onOpenUserAgreement, modifier = Modifier.weight(1f)) { Text("用户协议") }

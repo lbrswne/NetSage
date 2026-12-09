@@ -9,7 +9,10 @@ fun interface NetworkSnapshotReader {
     suspend fun read(): NetworkSnapshot
 }
 
-class AndroidNetworkSnapshotReader(context: Context) : NetworkSnapshotReader {
+class AndroidNetworkSnapshotReader(
+    context: Context,
+    private val radioTelemetryReader: RadioTelemetryReader = AndroidRadioTelemetryReader(context),
+) : NetworkSnapshotReader {
     private val connectivityManager =
         context.applicationContext.getSystemService(ConnectivityManager::class.java)
 
@@ -20,10 +23,23 @@ class AndroidNetworkSnapshotReader(context: Context) : NetworkSnapshotReader {
             val capabilities = network?.let(connectivityManager::getNetworkCapabilities)
             val linkProperties = network?.let(connectivityManager::getLinkProperties)
             val proxy = linkProperties?.httpProxy
+            val transports = capabilities.toTransports()
+            val connected = network != null && capabilities != null
+            val radio = if (connected) {
+                runCatching { radioTelemetryReader.read(transports, capabilities) }.getOrElse {
+                    RadioTelemetry(
+                        permissionState = RadioPermissionState.DENIED_DEGRADED,
+                        signalTier = RadioSignalTier.UNKNOWN,
+                        summaryNote = "射频采样发生异常，已自动降级完成基础诊断",
+                    )
+                }
+            } else {
+                null
+            }
 
             NetworkSnapshot(
                 capturedAtEpochMillis = capturedAt,
-                connected = network != null && capabilities != null,
+                connected = connected,
                 internetCapable = capabilities?.hasCapability(
                     NetworkCapabilities.NET_CAPABILITY_INTERNET
                 ) == true,
@@ -34,7 +50,7 @@ class AndroidNetworkSnapshotReader(context: Context) : NetworkSnapshotReader {
                     NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL
                 ) == true,
                 metered = network != null && connectivityManager.isActiveNetworkMetered,
-                transports = capabilities.toTransports(),
+                transports = transports,
                 interfaceName = linkProperties?.interfaceName,
                 ipAddresses = linkProperties?.linkAddresses
                     ?.mapNotNull { linkAddress ->
@@ -64,6 +80,7 @@ class AndroidNetworkSnapshotReader(context: Context) : NetworkSnapshotReader {
                 },
                 proxyHost = proxy?.host,
                 proxyPort = proxy?.port?.takeIf { it >= 0 },
+                radio = radio,
             )
         } catch (error: SecurityException) {
             unavailableSnapshot(capturedAt, "Missing network-state permission: ${error.message.orEmpty()}")
